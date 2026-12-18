@@ -9,6 +9,8 @@ sentence in English, Tamil or Hindi.
 
 Project document: [`docs/ScamShield_Project_Document.pdf`](docs/ScamShield_Project_Document.pdf)
 
+Static demo (precomputed model outputs, no server needed): open [`docs/demo/index.html`](docs/demo/index.html) in a browser.
+
 ## What it does
 
 | Scam pattern | How it is caught |

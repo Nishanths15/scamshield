@@ -1,0 +1,256 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>ScamShield demo</title>
+<meta name="claude:search" content="Interactive demo of ScamShield, a scam check that runs before a payment is approved. Pick a mock UPI payment scenario, press Pay, and read the risk warning in English, Tamil or Hindi. Looks like a payment app screen with a warning sheet.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=Noto+Sans+Tamil:wght@400;600&family=Noto+Sans+Devanagari:wght@400;600&display=swap" rel="stylesheet">
+<style>
+  :root {
+    color-scheme: light;
+    --ink: #17202a; --muted: #5b6672; --field: #eef1f4; --surface: #ffffff; --line: #d3d9df;
+    --brand: #1e4fd8; --safe: #1b7f52; --safe-bg: #e3f4ec; --caution: #8f5200; --caution-bg: #fdf0d9;
+    --danger: #b42318; --danger-bg: #fde6e3;
+    --font: "IBM Plex Sans", "Noto Sans Tamil", "Noto Sans Devanagari", system-ui, sans-serif;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: var(--font); color: var(--ink); background: var(--field); line-height: 1.5; }
+  main { max-width: 1080px; margin: 0 auto; padding: 28px 20px 48px; display: grid; grid-template-columns: 380px 1fr; gap: 36px; align-items: start; }
+  h1 { font-size: 1.5rem; margin: 0 0 4px; font-weight: 600; }
+  h2 { font-size: 1rem; margin: 0 0 10px; font-weight: 600; }
+  p.lede { margin: 0 0 22px; color: var(--muted); max-width: 52ch; }
+  :focus-visible { outline: 3px solid var(--brand); outline-offset: 2px; }
+
+  /* phone */
+  .phone { position: relative; width: 380px; height: 640px; background: var(--surface); border: 1px solid var(--line); border-radius: 34px; overflow: hidden; box-shadow: 0 1px 0 var(--line); }
+  .phone header { padding: 20px 22px 12px; border-bottom: 1px solid var(--line); font-weight: 600; }
+  .req { padding: 28px 22px; }
+  .req .who { color: var(--muted); font-size: .9rem; }
+  .req .handle { font-weight: 600; font-size: 1.05rem; word-break: break-all; }
+  .req .amount { font-size: 2.6rem; font-weight: 600; margin: 18px 0 4px; letter-spacing: -0.01em; }
+  .req .kind { display: inline-block; padding: 2px 10px; border: 1px solid var(--line); border-radius: 999px; font-size: .85rem; color: var(--muted); }
+  .req .note { margin: 16px 0 0; padding: 12px 14px; background: var(--field); border-radius: 10px; min-height: 48px; }
+  .req .note:empty::before { content: "No message"; color: var(--muted); }
+  .pay-btn { position: absolute; left: 22px; right: 22px; bottom: 26px; padding: 15px; font: inherit; font-weight: 600; font-size: 1rem; color: #fff; background: var(--brand); border: 0; border-radius: 12px; cursor: pointer; }
+  .done { padding: 60px 22px; text-align: center; font-size: 1.1rem; font-weight: 600; }
+
+  /* interception sheet */
+  .sheet { position: absolute; left: 0; right: 0; bottom: 0; background: var(--surface); border-top: 6px solid var(--line); border-radius: 22px 22px 0 0; padding: 22px 22px 24px; transform: translateY(105%); transition: transform .28s ease; max-height: 88%; overflow-y: auto; }
+  .sheet.open { transform: translateY(0); }
+  .sheet[data-level="high"] { border-top-color: var(--danger); }
+  .sheet[data-level="medium"] { border-top-color: #d98a0b; }
+  .sheet[data-level="low"] { border-top-color: var(--safe); }
+  .sheet h3 { margin: 0 0 12px; font-size: 1.3rem; line-height: 1.25; }
+  .sheet[data-level="high"] h3 { color: var(--danger); }
+  .sheet[data-level="medium"] h3 { color: var(--caution); }
+  .sheet[data-level="low"] h3 { color: var(--safe); }
+  .sheet ul { margin: 0 0 18px; padding: 0; list-style: none; display: grid; gap: 10px; }
+  .sheet li { padding: 10px 12px; border-radius: 10px; background: var(--field); font-size: .95rem; }
+  .sheet[data-level="high"] li { background: var(--danger-bg); }
+  .sheet[data-level="medium"] li { background: var(--caution-bg); }
+  .sheet .actions { display: grid; gap: 8px; }
+  .btn { font: inherit; font-weight: 600; padding: 13px; border-radius: 12px; border: 1px solid var(--line); background: var(--surface); color: var(--ink); cursor: pointer; }
+  .btn.primary { background: var(--ink); color: #fff; border-color: var(--ink); }
+  .btn.quiet { font-weight: 400; color: var(--muted); border-color: transparent; padding: 8px; font-size: .9rem; }
+  .sheet .meta { margin-top: 10px; color: var(--muted); font-size: .8rem; text-align: center; }
+
+  /* controls */
+  .panel { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 18px; margin-bottom: 18px; }
+  .scenarios { display: grid; gap: 8px; }
+  .scenarios button { text-align: left; font: inherit; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); cursor: pointer; }
+  .scenarios button[aria-pressed="true"] { border-color: var(--brand); background: #eef3ff; }
+  .seg { display: inline-flex; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
+  .seg button { font: inherit; padding: 8px 16px; background: var(--surface); border: 0; border-right: 1px solid var(--line); cursor: pointer; }
+  .seg button:last-child { border-right: 0; }
+  .seg button[aria-pressed="true"] { background: var(--ink); color: #fff; }
+  details summary { cursor: pointer; font-weight: 600; }
+  .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 14px; }
+  label { display: grid; gap: 4px; font-size: .85rem; color: var(--muted); }
+  label.check { display: flex; align-items: center; gap: 8px; color: var(--ink); }
+  input[type=text], input[type=number], select { font: inherit; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; color: var(--ink); background: var(--surface); }
+  .wide { grid-column: 1 / -1; }
+  pre { margin: 0; padding: 12px; background: var(--field); border-radius: 10px; overflow: auto; font-size: .8rem; max-height: 280px; }
+  @media (max-width: 860px) { main { grid-template-columns: 1fr; } .phone { margin: 0 auto; max-width: 100%; } }
+  @media (prefers-reduced-motion: reduce) { .sheet { transition: none; } }
+
+  :root { box-sizing: border-box; padding-top: env(safe-area-inset-top, 0px); padding-bottom: env(safe-area-inset-bottom, 0px); }
+  html { scroll-padding-top: env(safe-area-inset-top, 0px); }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) { color-scheme: dark; --ink:#e8edf2; --muted:#9aa6b2; --field:#0f151b; --surface:#171e26; --line:#2b3641; --brand:#3f66e8; --safe:#4cc38a; --caution:#f0b050; --caution-bg:#3a2a0f; --danger:#ff7b6f; --danger-bg:#3d1714; }
+    :root:not([data-theme="light"]) .btn.primary, :root:not([data-theme="light"]) .seg button[aria-pressed="true"] { color: var(--field); }
+    :root:not([data-theme="light"]) .scenarios button[aria-pressed="true"] { background: #1d2a4a; }
+    :root:not([data-theme="light"]) :focus-visible { outline-color: #8aa4ff; }
+  }
+  :root[data-theme="dark"] { color-scheme: dark; --ink:#e8edf2; --muted:#9aa6b2; --field:#0f151b; --surface:#171e26; --line:#2b3641; --brand:#3f66e8; --safe:#4cc38a; --caution:#f0b050; --caution-bg:#3a2a0f; --danger:#ff7b6f; --danger-bg:#3d1714; }
+  body { background: var(--field); }
+</style>
+</head>
+<body>
+<main>
+  <section aria-label="Mock payment app">
+    <div class="phone" id="phone">
+      <header>Payment request</header>
+      <div class="req" id="req">
+        <div class="who">From</div>
+        <div class="handle" id="p-handle"></div>
+        <div class="amount" id="p-amount"></div>
+        <span class="kind" id="p-kind"></span>
+        <div class="note" id="p-note"></div>
+      </div>
+      <button class="pay-btn" id="pay">Pay</button>
+      <div class="sheet" id="sheet" role="dialog" aria-live="polite" aria-labelledby="s-head"></div>
+    </div>
+  </section>
+
+  <section aria-label="Controls">
+    <h1>ScamShield</h1>
+    <p class="lede">A mock payment app with a scam check that runs before the user pays. Pick a scenario, press Pay, and read the warning in the language you choose. The model was trained on simulated data, so treat this as a prototype demo.</p>
+
+    <div class="panel">
+      <h2>Scenario</h2>
+      <div class="scenarios" id="scenarios"></div>
+    </div>
+
+    <div class="panel">
+      <h2>Warning language</h2>
+      <div class="seg" id="langs" role="group" aria-label="Warning language">
+        <button data-lang="en" aria-pressed="true">English</button>
+        <button data-lang="ta" aria-pressed="false">தமிழ்</button>
+        <button data-lang="hi" aria-pressed="false">हिन्दी</button>
+      </div>
+    </div>
+
+    <div class="panel">
+      <details open>
+        <summary>Request details (read-only in this demo)</summary>
+        <div class="grid">
+          <label>Request type<select disabled id="f-type"><option value="pay">Pay</option><option value="collect">Collect</option></select></label>
+          <label>Amount (INR)<input disabled id="f-amount" type="number" min="1"></label>
+          <label>Your usual payment (INR)<input disabled id="f-avg" type="number" min="1"></label>
+          <label>Days since you first paid this payee<input disabled id="f-age" type="number" min="0"></label>
+          <label>Hour of day (0-23)<input disabled id="f-hour" type="number" min="0" max="23"></label>
+          <label>Requests in the last hour<input disabled id="f-vel" type="number" min="0"></label>
+          <label class="check"><input disabled id="f-new" type="checkbox"> New payee</label>
+          <label class="check"><input disabled id="f-dev" type="checkbox"> New or changed device</label>
+          <label class="wide">Message<input disabled id="f-note" type="text" maxlength="300"></label>
+        </div>
+      </details>
+    </div>
+
+    <div class="panel">
+      <h2>API response</h2>
+      <pre id="raw">Press Pay to see the response for this scenario. These are real outputs from the trained model.</pre>
+    </div>
+  </section>
+</main>
+
+<script>
+const SCENARIOS = [{"id": "fake_refund", "title": "Fake refund (collect request)", "payee": "refund.support@oksbi", "request": {"request_type": "collect", "amount": 4999, "avg_amount": 900, "payee_is_new": true, "payee_age_days": 1, "hour": 23, "velocity_1h": 2, "device_changed": false, "note": "refund approval - accept to receive"}}, {"id": "bank_impersonation", "title": "Caller says your account will be blocked", "payee": "kyc.verify@ybl", "request": {"request_type": "pay", "amount": 9500, "avg_amount": 1000, "payee_is_new": true, "payee_age_days": 0, "hour": 21, "velocity_1h": 1, "device_changed": false, "note": "KYC update fee pay immediately"}}, {"id": "urgent_new_payee", "title": "Urgent payment to someone new", "payee": "9876501234@paytm", "request": {"request_type": "pay", "amount": 3200, "avg_amount": 1100, "payee_is_new": true, "payee_age_days": 2, "hour": 2, "velocity_1h": 3, "device_changed": true, "note": "pay now urgent"}}, {"id": "new_payee_night", "title": "New payee, late at night, no message", "payee": "8765432109@ybl", "request": {"request_type": "pay", "amount": 4500, "avg_amount": 1000, "payee_is_new": true, "payee_age_days": 1, "hour": 1, "velocity_1h": 0, "device_changed": false, "note": ""}}, {"id": "friend_split", "title": "Dinner split from a friend", "payee": "karthik@okaxis", "request": {"request_type": "collect", "amount": 650, "avg_amount": 900, "payee_is_new": false, "payee_age_days": 540, "hour": 21, "velocity_1h": 0, "device_changed": false, "note": "dinner split"}}, {"id": "regular_bill", "title": "Regular electricity bill", "payee": "tneb.billpay@icici", "request": {"request_type": "pay", "amount": 1240, "avg_amount": 1000, "payee_is_new": false, "payee_age_days": 900, "hour": 11, "velocity_1h": 0, "device_changed": false, "note": "electricity bill"}}];
+const DATA = {"fake_refund": {"en": {"risk_score": 0.9842, "model_score": 0.9842, "risk_level": "high", "action": "block", "headline": "High risk - do not pay", "reasons": [{"code": "COLLECT_REFUND", "text": "This is a request for you to SEND money, not receive it. Genuine refunds never need you to approve a collect request."}, {"code": "COLLECT", "text": "This is a request asking you to send money."}, {"code": "SCAM_LANGUAGE", "text": "The message uses wording that is common in scams."}], "rules_triggered": ["COLLECT_REFUND_LURE", "COLLECT_NEW_PAYEE_LARGE"], "language": "en", "latency_ms": 297.89}, "ta": {"risk_score": 0.9842, "model_score": 0.9842, "risk_level": "high", "action": "block", "headline": "அதிக ஆபத்து - பணம் செலுத்த வேண்டாம்", "reasons": [{"code": "COLLECT_REFUND", "text": "இது உங்களிடமிருந்து பணம் அனுப்பச் சொல்லும் கோரிக்கை, பணம் பெறுவது அல்ல. உண்மையான ரீஃபண்டுக்கு கலெக்ட் கோரிக்கையை ஏற்க வேண்டிய அவசியமே இல்லை."}, {"code": "COLLECT", "text": "இது உங்களிடமிருந்து பணம் கேட்கும் கோரிக்கை."}, {"code": "SCAM_LANGUAGE", "text": "செய்தியில் மோசடிகளில் பொதுவாக வரும் வார்த்தைகள் உள்ளன."}], "rules_triggered": ["COLLECT_REFUND_LURE", "COLLECT_NEW_PAYEE_LARGE"], "language": "ta", "latency_ms": 7.65}, "hi": {"risk_score": 0.9842, "model_score": 0.9842, "risk_level": "high", "action": "block", "headline": "ज़्यादा जोखिम - भुगतान न करें", "reasons": [{"code": "COLLECT_REFUND", "text": "यह आपसे पैसे भेजने का अनुरोध है, पैसे पाने का नहीं। असली रिफंड के लिए कभी कलेक्ट रिक्वेस्ट मंज़ूर नहीं करनी पड़ती।"}, {"code": "COLLECT", "text": "यह आपसे पैसे मांगने का अनुरोध है।"}, {"code": "SCAM_LANGUAGE", "text": "संदेश में ऐसे शब्द हैं जो अक्सर ठगी में इस्तेमाल होते हैं।"}], "rules_triggered": ["COLLECT_REFUND_LURE", "COLLECT_NEW_PAYEE_LARGE"], "language": "hi", "latency_ms": 6.12}}, "bank_impersonation": {"en": {"risk_score": 0.9882, "model_score": 0.9882, "risk_level": "high", "action": "block", "headline": "High risk - do not pay", "reasons": [{"code": "AUTHORITY", "text": "Banks, police and government offices never ask you to pay a fee by call or message to secure your account or avoid action."}, {"code": "PRESSURE", "text": "You are being pushed to pay quickly. Scammers create urgency, so pause and verify first."}, {"code": "SCAM_LANGUAGE", "text": "The message uses wording that is common in scams."}], "rules_triggered": ["AUTHORITY_IMPERSONATION", "PRESSURE_NEW_PAYEE"], "language": "en", "latency_ms": 6.06}, "ta": {"risk_score": 0.9882, "model_score": 0.9882, "risk_level": "high", "action": "block", "headline": "அதிக ஆபத்து - பணம் செலுத்த வேண்டாம்", "reasons": [{"code": "AUTHORITY", "text": "வங்கி, காவல்துறை அல்லது அரசு அலுவலகங்கள் உங்கள் கணக்கைப் பாதுகாக்க அழைப்பிலோ செய்தியிலோ கட்டணம் செலுத்தச் சொல்லாது."}, {"code": "PRESSURE", "text": "உடனே பணம் செலுத்தும்படி உங்களை அவசரப்படுத்துகிறார்கள். மோசடிக்காரர்கள் அவசரத்தை உருவாக்குவார்கள், நிறுத்தி சரிபார்க்கவும்."}, {"code": "SCAM_LANGUAGE", "text": "செய்தியில் மோசடிகளில் பொதுவாக வரும் வார்த்தைகள் உள்ளன."}], "rules_triggered": ["AUTHORITY_IMPERSONATION", "PRESSURE_NEW_PAYEE"], "language": "ta", "latency_ms": 6.54}, "hi": {"risk_score": 0.9882, "model_score": 0.9882, "risk_level": "high", "action": "block", "headline": "ज़्यादा जोखिम - भुगतान न करें", "reasons": [{"code": "AUTHORITY", "text": "बैंक, पुलिस या सरकारी दफ़्तर खाता सुरक्षित करने के लिए कॉल या मैसेज पर कभी फ़ीस नहीं मांगते।"}, {"code": "PRESSURE", "text": "आप पर जल्दी भुगतान करने का दबाव डाला जा रहा है। ठग जल्दबाज़ी कराते हैं, रुकें और पहले जाँच लें।"}, {"code": "SCAM_LANGUAGE", "text": "संदेश में ऐसे शब्द हैं जो अक्सर ठगी में इस्तेमाल होते हैं।"}], "rules_triggered": ["AUTHORITY_IMPERSONATION", "PRESSURE_NEW_PAYEE"], "language": "hi", "latency_ms": 5.78}}, "urgent_new_payee": {"en": {"risk_score": 0.9894, "model_score": 0.9894, "risk_level": "high", "action": "block", "headline": "High risk - do not pay", "reasons": [{"code": "PRESSURE", "text": "You are being pushed to pay quickly. Scammers create urgency, so pause and verify first."}, {"code": "SCAM_LANGUAGE", "text": "The message uses wording that is common in scams."}, {"code": "UNUSUAL_AMOUNT", "text": "The amount is much higher than you usually pay."}], "rules_triggered": ["PRESSURE_NEW_PAYEE"], "language": "en", "latency_ms": 5.94}, "ta": {"risk_score": 0.9894, "model_score": 0.9894, "risk_level": "high", "action": "block", "headline": "அதிக ஆபத்து - பணம் செலுத்த வேண்டாம்", "reasons": [{"code": "PRESSURE", "text": "உடனே பணம் செலுத்தும்படி உங்களை அவசரப்படுத்துகிறார்கள். மோசடிக்காரர்கள் அவசரத்தை உருவாக்குவார்கள், நிறுத்தி சரிபார்க்கவும்."}, {"code": "SCAM_LANGUAGE", "text": "செய்தியில் மோசடிகளில் பொதுவாக வரும் வார்த்தைகள் உள்ளன."}, {"code": "UNUSUAL_AMOUNT", "text": "நீங்கள் வழக்கமாகச் செலுத்துவதை விட தொகை மிக அதிகம்."}], "rules_triggered": ["PRESSURE_NEW_PAYEE"], "language": "ta", "latency_ms": 7.65}, "hi": {"risk_score": 0.9894, "model_score": 0.9894, "risk_level": "high", "action": "block", "headline": "ज़्यादा जोखिम - भुगतान न करें", "reasons": [{"code": "PRESSURE", "text": "आप पर जल्दी भुगतान करने का दबाव डाला जा रहा है। ठग जल्दबाज़ी कराते हैं, रुकें और पहले जाँच लें।"}, {"code": "SCAM_LANGUAGE", "text": "संदेश में ऐसे शब्द हैं जो अक्सर ठगी में इस्तेमाल होते हैं।"}, {"code": "UNUSUAL_AMOUNT", "text": "यह रकम आपके सामान्य भुगतान से बहुत ज़्यादा है।"}], "rules_triggered": ["PRESSURE_NEW_PAYEE"], "language": "hi", "latency_ms": 6.54}}, "new_payee_night": {"en": {"risk_score": 0.1465, "model_score": 0.1465, "risk_level": "medium", "action": "warn", "headline": "Be careful - verify before paying", "reasons": [{"code": "UNUSUAL_AMOUNT", "text": "The amount is much higher than you usually pay."}, {"code": "NEW_PAYEE", "text": "You have not paid this person before."}, {"code": "ODD_TIME", "text": "This request came at an unusual hour."}], "rules_triggered": [], "language": "en", "latency_ms": 6.11}, "ta": {"risk_score": 0.1465, "model_score": 0.1465, "risk_level": "medium", "action": "warn", "headline": "கவனம் - செலுத்துவதற்கு முன் சரிபார்க்கவும்", "reasons": [{"code": "UNUSUAL_AMOUNT", "text": "நீங்கள் வழக்கமாகச் செலுத்துவதை விட தொகை மிக அதிகம்."}, {"code": "NEW_PAYEE", "text": "இந்த நபருக்கு நீங்கள் இதற்கு முன் பணம் செலுத்தியதில்லை."}, {"code": "ODD_TIME", "text": "இந்தக் கோரிக்கை வழக்கத்திற்கு மாறான நேரத்தில் வந்துள்ளது."}], "rules_triggered": [], "language": "ta", "latency_ms": 5.7}, "hi": {"risk_score": 0.1465, "model_score": 0.1465, "risk_level": "medium", "action": "warn", "headline": "सावधान - भुगतान से पहले जाँच करें", "reasons": [{"code": "UNUSUAL_AMOUNT", "text": "यह रकम आपके सामान्य भुगतान से बहुत ज़्यादा है।"}, {"code": "NEW_PAYEE", "text": "आपने इस व्यक्ति को पहले कभी भुगतान नहीं किया है।"}, {"code": "ODD_TIME", "text": "यह अनुरोध असामान्य समय पर आया है।"}], "rules_triggered": [], "language": "hi", "latency_ms": 5.79}}, "friend_split": {"en": {"risk_score": 0.0047, "model_score": 0.0047, "risk_level": "low", "action": "allow", "headline": "Looks like a normal payment", "reasons": [], "rules_triggered": [], "language": "en", "latency_ms": 4.5}, "ta": {"risk_score": 0.0047, "model_score": 0.0047, "risk_level": "low", "action": "allow", "headline": "வழக்கமான பணம் செலுத்தல் போல் தெரிகிறது", "reasons": [], "rules_triggered": [], "language": "ta", "latency_ms": 4.53}, "hi": {"risk_score": 0.0047, "model_score": 0.0047, "risk_level": "low", "action": "allow", "headline": "सामान्य भुगतान लगता है", "reasons": [], "rules_triggered": [], "language": "hi", "latency_ms": 4.37}}, "regular_bill": {"en": {"risk_score": 0.0033, "model_score": 0.0033, "risk_level": "low", "action": "allow", "headline": "Looks like a normal payment", "reasons": [], "rules_triggered": [], "language": "en", "latency_ms": 4.26}, "ta": {"risk_score": 0.0033, "model_score": 0.0033, "risk_level": "low", "action": "allow", "headline": "வழக்கமான பணம் செலுத்தல் போல் தெரிகிறது", "reasons": [], "rules_triggered": [], "language": "ta", "latency_ms": 4.97}, "hi": {"risk_score": 0.0033, "model_score": 0.0033, "risk_level": "low", "action": "allow", "headline": "सामान्य भुगतान लगता है", "reasons": [], "rules_triggered": [], "language": "hi", "latency_ms": 4.39}}};
+const $ = (id) => document.getElementById(id);
+const UI = {
+  pay: { en: "Pay", ta: "செலுத்து", hi: "भुगतान करें" },
+  approve: { en: "Approve request", ta: "கோரிக்கையை ஏற்கவும்", hi: "अनुरोध मंज़ूर करें" },
+  cancel: { en: "Cancel payment", ta: "பணம் செலுத்துவதை ரத்து செய்", hi: "भुगतान रद्द करें" },
+  cont: { en: "Continue anyway", ta: "இருந்தாலும் தொடர்", hi: "फिर भी आगे बढ़ें" },
+  blocked: { en: "This payment is blocked. Contact your bank if you think this is a mistake.", ta: "இந்தப் பணம் செலுத்துதல் தடுக்கப்பட்டது. இது தவறு என்று நினைத்தால் உங்கள் வங்கியைத் தொடர்பு கொள்ளவும்.", hi: "यह भुगतान रोक दिया गया है। अगर यह गलती लगे तो अपने बैंक से संपर्क करें।" },
+  sent: { en: "Payment sent", ta: "பணம் அனுப்பப்பட்டது", hi: "भुगतान भेज दिया गया" },
+  stopped: { en: "Payment cancelled. Nothing was sent.", ta: "பணம் செலுத்துவது ரத்து செய்யப்பட்டது. எதுவும் அனுப்பப்படவில்லை.", hi: "भुगतान रद्द हुआ। कुछ भी नहीं भेजा गया।" },
+  offline: { en: "Could not reach ScamShield. Check that the server is running.", ta: "ScamShield-ஐ அணுக முடியவில்லை. சர்வர் இயங்குகிறதா என்று சரிபார்க்கவும்.", hi: "ScamShield से संपर्क नहीं हो सका। जाँचें कि सर्वर चल रहा है।" },
+  collect: { en: "Collect request", ta: "கலெக்ட் கோரிக்கை", hi: "कलेक्ट रिक्वेस्ट" },
+  payreq: { en: "Payment", ta: "பணம் செலுத்துதல்", hi: "भुगतान" },
+};
+let currentId = null, scenarios = [], lang = "en", handle = "custom@upi", lastData = null;
+const inr = (n) => new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR", maximumFractionDigits: 0 }).format(n || 0);
+
+function readForm() {
+  return {
+    request_type: $("f-type").value, amount: Number($("f-amount").value) || 1, avg_amount: Number($("f-avg").value) || 1000,
+    payee_is_new: $("f-new").checked, payee_age_days: Number($("f-age").value) || 0, hour: Number($("f-hour").value) || 0,
+    velocity_1h: Number($("f-vel").value) || 0, device_changed: $("f-dev").checked, note: $("f-note").value, lang,
+  };
+}
+function fillForm(r) {
+  $("f-type").value = r.request_type; $("f-amount").value = r.amount; $("f-avg").value = r.avg_amount;
+  $("f-age").value = r.payee_age_days; $("f-hour").value = r.hour; $("f-vel").value = r.velocity_1h;
+  $("f-new").checked = r.payee_is_new; $("f-dev").checked = r.device_changed; $("f-note").value = r.note;
+}
+function renderPhone() {
+  const r = readForm();
+  $("p-handle").textContent = handle;
+  $("p-amount").textContent = inr(r.amount);
+  $("p-kind").textContent = UI[r.request_type === "collect" ? "collect" : "payreq"][lang];
+  $("p-note").textContent = r.note;
+  $("pay").textContent = r.request_type === "collect" ? UI.approve[lang] : UI.pay[lang] + " " + inr(r.amount);
+}
+function closeSheet() { $("sheet").classList.remove("open"); }
+function el(tag, text, cls) { const e = document.createElement(tag); if (text) e.textContent = text; if (cls) e.className = cls; return e; }
+
+function showSheet(data) {
+  const sheet = $("sheet"); sheet.replaceChildren();
+  sheet.dataset.level = data.risk_level;
+  const h = el("h3", data.headline); h.id = "s-head"; sheet.append(h);
+  if (data.reasons.length) { const ul = el("ul"); data.reasons.forEach((x) => ul.append(el("li", x.text))); sheet.append(ul); }
+  const actions = el("div", "", "actions");
+  const cancel = el("button", UI.cancel[lang], "btn primary"); cancel.onclick = () => finish("stopped");
+  if (data.action === "allow") {
+    const go = el("button", UI.pay[lang], "btn primary"); go.onclick = () => finish("sent"); actions.append(go);
+  } else if (data.action === "block") {
+    sheet.append(el("p", UI.blocked[lang])); actions.append(cancel);
+  } else {
+    actions.append(cancel);
+    const go = el("button", UI.cont[lang], "btn quiet"); go.onclick = () => finish("sent"); actions.append(go);
+  }
+  sheet.append(actions);
+  sheet.append(el("div", `${data.latency_ms} ms`, "meta"));
+  sheet.classList.add("open");
+  (sheet.querySelector(".btn") || sheet).focus?.();
+}
+function finish(kind) {
+  closeSheet();
+  $("req").replaceChildren(el("div", UI[kind][lang], "done"));
+  $("pay").style.display = "none";
+  setTimeout(() => { $("req").replaceChildren(...rebuildReq()); $("pay").style.display = ""; renderPhone(); }, 1800);
+}
+function rebuildReq() {
+  const nodes = [el("div", "From", "who"), Object.assign(el("div", "", "handle"), { id: "p-handle" }),
+    Object.assign(el("div", "", "amount"), { id: "p-amount" }), Object.assign(el("span", "", "kind"), { id: "p-kind" }),
+    Object.assign(el("div", "", "note"), { id: "p-note" })];
+  return nodes;
+}
+async function score() {
+  try {
+    lastData = DATA[currentId][lang];
+    $("raw").textContent = JSON.stringify(lastData, null, 2);
+    showSheet(lastData);
+  } catch (e) {
+    const sheet = $("sheet"); sheet.replaceChildren(); sheet.dataset.level = "medium";
+    sheet.append(el("h3", UI.offline[lang])); sheet.classList.add("open");
+  }
+}
+function select(s, btn) {
+  handle = s.payee; currentId = s.id; fillForm(s.request); closeSheet(); renderPhone();
+  document.querySelectorAll("#scenarios button").forEach((b) => b.setAttribute("aria-pressed", String(b === btn)));
+}
+async function init() {
+  const list = $("scenarios");
+  scenarios = SCENARIOS;
+  scenarios.forEach((s, i) => {
+    const b = el("button", s.title); b.setAttribute("aria-pressed", "false"); b.onclick = () => select(s, b); list.append(b);
+    if (i === 0) select(s, b);
+  });
+  $("pay").onclick = score;
+  document.querySelectorAll("#langs button").forEach((b) => b.onclick = () => {
+    lang = b.dataset.lang; document.documentElement.lang = lang;
+    document.querySelectorAll("#langs button").forEach((x) => x.setAttribute("aria-pressed", String(x === b)));
+    renderPhone(); if ($("sheet").classList.contains("open")) score();
+  });
+  document.querySelectorAll("details input, details select").forEach((i) => i.addEventListener("input", renderPhone));
+}
+init();
+</script>
+</body>
+</html>
