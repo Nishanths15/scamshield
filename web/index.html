@@ -18,6 +18,7 @@
   * { box-sizing: border-box; }
   body { margin: 0; font-family: var(--font); color: var(--ink); background: var(--field); line-height: 1.5; }
   main { max-width: 1080px; margin: 0 auto; padding: 28px 20px 48px; display: grid; grid-template-columns: 380px 1fr; gap: 36px; align-items: start; }
+  main > section { min-width: 0; }
   h1 { font-size: 1.5rem; margin: 0 0 4px; font-weight: 600; }
   h2 { font-size: 1rem; margin: 0 0 10px; font-weight: 600; }
   p.lede { margin: 0 0 22px; color: var(--muted); max-width: 52ch; }
@@ -149,7 +150,7 @@ const UI = {
   collect: { en: "Collect request", ta: "கலெக்ட் கோரிக்கை", hi: "कलेक्ट रिक्वेस्ट" },
   payreq: { en: "Payment", ta: "பணம் செலுத்துதல்", hi: "भुगतान" },
 };
-let scenarios = [], lang = "en", handle = "custom@upi", lastData = null;
+let scoreSeq = 0, scenarios = [], lang = "en", handle = "custom@upi", lastData = null;
 const inr = (n) => new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR", maximumFractionDigits: 0 }).format(n || 0);
 
 function readForm() {
@@ -208,18 +209,23 @@ function rebuildReq() {
   return nodes;
 }
 async function score() {
+  const seq = ++scoreSeq;
   try {
     const res = await fetch("/score", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(readForm()) });
     if (!res.ok) throw new Error(res.status);
-    lastData = await res.json();
+    const data = await res.json();
+    if (seq !== scoreSeq) return; // a newer request or a scenario change made this result stale
+    lastData = data;
     $("raw").textContent = JSON.stringify(lastData, null, 2);
     showSheet(lastData);
   } catch (e) {
+    if (seq !== scoreSeq) return;
     const sheet = $("sheet"); sheet.replaceChildren(); sheet.dataset.level = "medium";
     sheet.append(el("h3", UI.offline[lang])); sheet.classList.add("open");
   }
 }
 function select(s, btn) {
+  scoreSeq++;
   handle = s.payee; fillForm(s.request); closeSheet(); renderPhone();
   document.querySelectorAll("#scenarios button").forEach((b) => b.setAttribute("aria-pressed", String(b === btn)));
 }

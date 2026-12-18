@@ -23,6 +23,18 @@ Every response contains a risk level (`low` / `medium` / `high`), an action (`al
 `warn`, `delay`, `block`), a headline, up to three reasons in the chosen language, and the
 scoring latency.
 
+## Screenshots
+
+Captured from the running app (`uvicorn scamshield.api:app`). Scores are from a model trained on synthetic data.
+
+| High risk (English) | High risk (Tamil) | High risk (Hindi) |
+|---|---|---|
+| ![High risk, English](docs/screenshots/02-high-risk-english.png) | ![High risk, Tamil](docs/screenshots/03-high-risk-tamil.png) | ![High risk, Hindi](docs/screenshots/04-high-risk-hindi.png) |
+
+| Payment request | Medium risk | Low risk (allowed) |
+|---|---|---|
+| ![Payment request](docs/screenshots/01-payment-request.png) | ![Medium risk warning](docs/screenshots/05-medium-risk-warning.png) | ![Low risk, allowed](docs/screenshots/06-low-risk-allowed.png) |
+
 ## Architecture
 
 ```
